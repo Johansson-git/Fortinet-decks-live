@@ -41,7 +41,13 @@ body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);
   font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   font-variant-numeric:tabular-nums}
 .shell{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
-h1{font-size:15px;font-weight:600;margin:0 0 18px;color:var(--muted)}
+h1{font-size:15px;font-weight:600;margin:0 0 4px;color:var(--muted)}
+.ver{font-size:12.5px;color:var(--muted);margin:0 0 18px}
+.ver a{color:inherit}
+.chlog{margin:0;padding:0;list-style:none}
+.chlog>li{margin:0 0 12px}
+.chlog b{color:var(--ink)}
+.chlog ul{margin:4px 0 0;padding-left:18px}
 h2{font-size:18px;font-weight:600;margin:0 0 4px}
 .lede{color:var(--muted);margin:0 0 14px;max-width:72ch;font-size:14px}
 
@@ -156,6 +162,7 @@ textarea{width:100%;min-height:210px;font:13px/1.45 "IBM Plex Sans",system-ui,sa
 <body>
 <div class="shell">
   <h1>Identity use-case sizing for FortiSIEM 7.6.0</h1>
+  <p class="ver" id="ver"></p>
 
   <p class="sentence" aria-live="polite">
     For <input class="in" id="users" type="number" min="1" step="1" value="200" inputmode="numeric" aria-label="Number of users" autocomplete="off"> users
@@ -204,6 +211,11 @@ textarea{width:100%;min-height:210px;font:13px/1.45 "IBM Plex Sans",system-ui,sa
           <li>The 3 new Linux ITDR rules are not part of these use cases.</li>
         </ul>
       </details>
+
+      <details class="sec foot dsec" id="changelog">
+        <summary><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><h2 style="color:var(--ink)">Changelog</h2></summary>
+        <ul class="chlog" id="chlog"></ul>
+      </details>
     </main>
 
     <aside class="side" aria-label="Settings">
@@ -228,7 +240,8 @@ textarea{width:100%;min-height:210px;font:13px/1.45 "IBM Plex Sans",system-ui,sa
         <h3>Host coverage</h3>
         <label class="chk"><input type="checkbox" id="ws"><span>Collect host telemetry on workstations too</span></label>
         <label class="chk"><input type="checkbox" id="ps"><span>Add PowerShell script blocks (4104)</span></label>
-        <p class="note">Workstations multiply host volume many times over. PowerShell adds detection of tools run inside PowerShell; it covers no extra rules.</p>
+        <label class="chk"><input type="checkbox" id="sx"><span>Add Sysmon network and image-load events (3, 7)</span></label>
+        <p class="note">Workstations multiply host volume many times over. PowerShell adds detection of tools run inside PowerShell; it covers no extra rules. Sysmon 3 and 7 are very high volume and add 11 rules.</p>
       </div>
       <div class="box">
         <h3>VPN and authentication</h3>
@@ -298,6 +311,16 @@ window.addEventListener("error",function(e){var d=document.createElement("div");
     ws2:{name:'Workstations: Sysmon 10 (LSASS access)',g:'host',drv:'ws',rate:[30,60,100],kb:1.5,opt:'ws',base:'s2'},
     wsv:{name:'Workstations: service installs (System 7045)',g:'host',drv:'ws',rate:[0.5,1,2],kb:1.5,opt:'ws',base:'sv'},
     ws4:{name:'Workstations: PowerShell 4104',g:'host',drv:'ws',rate:[100,200,300],kb:3,opt:'wsps',base:'s4'},
+    a9:{name:'DC: computer account, SID history and GPO changes (4742, 4765, 4766, 5137)',g:'dir',drv:'user',dc:1,rate:[0.3,0.6,1.2],kb:2.5},
+    au:{name:'Servers: log cleared and audit policy changes (1102, 4719)',g:'host',drv:'server',rate:[0.1,0.3,1],kb:1.5},
+    wau:{name:'Workstations: log cleared and audit policy changes (1102, 4719)',g:'host',drv:'ws',rate:[0.05,0.1,0.3],kb:1.5,opt:'ws',base:'au'},
+    ex:{name:'Servers: logons with explicit credentials (4648)',g:'host',drv:'server',rate:[20,50,150],kb:2.5},
+    s11:{name:'Servers: Sysmon 11 (file creation)',g:'host',drv:'server',rate:[200,500,1000],kb:1.5},
+    ws11:{name:'Workstations: Sysmon 11 (file creation)',g:'host',drv:'ws',rate:[300,800,1500],kb:1.5,opt:'ws',base:'s11'},
+    s7:{name:'Servers: Sysmon 7 (image load)',g:'host',drv:'server',rate:[5000,15000,30000],kb:1.5,opt:'sx'},
+    ws7:{name:'Workstations: Sysmon 7 (image load)',g:'host',drv:'ws',rate:[10000,20000,40000],kb:1.5,opt:'wsx',base:'s7'},
+    s3:{name:'Servers: Sysmon 3 (network connections)',g:'host',drv:'server',rate:[2000,5000,10000],kb:1.5,opt:'sx'},
+    ws3:{name:'Workstations: Sysmon 3 (network connections)',g:'host',drv:'ws',rate:[1000,3000,6000],kb:1.5,opt:'wsx',base:'s3'},
     fg:{name:'FortiGate: VPN and admin authentication (SOCaaS)',g:'any',drv:'user',rate:[5,10,20],kb:0.6,free:1,opt:'soc'},
     vp:{name:'VPN gateways and network admin authentication (other vendors)',g:'any',drv:'user',rate:[5,10,20],kb:0.8,opt:'vpn'},
     fct:{name:'FortiClient: VPN connections',g:'any',drv:'user',rate:[2,5,10],kb:1,opt:'fct'},
@@ -313,11 +336,13 @@ window.addEventListener("error",function(e){var d=document.createElement("div");
       R('Azure Entra ID: User Added To Exchange Admin',['ea'],'n'),R('Azure Entra ID: User Added To Application Admin',['ea'],'n'),R('Azure Entra ID: External User Added To Privileged Group',['ea'],'n'),
       R('Windows: Account Created Then Added To Privileged Group',['a4'],'n'),R('Windows: Mass Group Membership Changes',['a4'],'n'),R('Windows: Mass User Creation By One Actor',['a4'],'n'),R('Windows: Mass User Disable By One Actor',['a4'],'n'),
       R('Azure Global Administrator Role Added to PIM User',['eh'],'r'),R('User Added as Owner for Azure Application',['eh'],'r'),R('User Added as Owner for Azure Service Principal',['eh'],'r')]},
-    {id:'tamper',t:'Identity infrastructure tampering',d:'Changes that give an attacker lasting control: federation and domain authentication, app secrets and consent, AdminSDHolder, Shadow Credentials, RBCD, schema, trusts and KRBTGT.',src:['ea','a6','a4','eh'],on:1,rules:[
+    {id:'tamper',t:'Identity infrastructure tampering',d:'Changes that give an attacker lasting control: federation and domain authentication, app secrets and consent, AdminSDHolder, Shadow Credentials, RBCD, schema, trusts, KRBTGT, DCShadow, SID history and new GPOs.',src:['ea','a6','a4','eh','a9'],on:1,rules:[
       R('Azure Entra ID: New Federation Domain Added',['ea'],'n'),R('Azure Entra ID: Domain Authentication Changed',['ea'],'n'),R('Azure Entra ID: OAuth Secret Added',['ea'],'n'),
       R('Possible Consent Grant Attack via Azure-Registered Application',['eh'],'r'),
       R('Windows: AdminSDHolder Modified',['a6'],'n'),R('Windows: Shadow Credentials KeyCredentialLink Modified',['a6'],'n'),R('Windows: RBCD Attribute Modified',['a6'],'n'),
-      R('Windows: Schema Modification',['a6'],'n'),R('Windows: Domain Trust Modified',['a6'],'n'),R('Windows: KRBTGT Password Reset',['a4'],'n')]},
+      R('Windows: Schema Modification',['a6'],'n'),R('Windows: Domain Trust Modified',['a6'],'n'),R('Windows: KRBTGT Password Reset',['a4'],'n'),
+      R('Windows: Possible DC Shadow Attack',['a9','a6'],'r',{m:'4742 and 5136'}),R('Windows: Addition of SID History to Active Directory Object',['a9','a4'],'r',{m:'4765, 4766 and 4738'}),
+      R('Group Policy Object Created',['a9'],'o',{m:'5137'})]},
     {id:'mfa',t:'MFA and Conditional Access weakening',d:'Sign-ins where MFA was bypassed or satisfied by a claim, Conditional Access policies changed or deleted, and MFA turned off for a user.',src:['ei','ea','eh'],on:1,rules:[
       R('Azure Entra ID: MFA Bypass Or Satisfied By Claim',['ei'],'n'),R('Azure Entra ID: Conditional Access Disabled',['ea'],'n',{m:'fires on any policy update or delete'}),
       R('Azure Conditional Access Policy Modified',['eh'],'o'),R('Multi-Factor Authentication Disabled for an Azure User',['eh'],'o')]},
@@ -349,12 +374,17 @@ window.addEventListener("error",function(e){var d=document.createElement("div");
       flag:'Needs a SACL on the domain object so replication rights are audited.',rules:[
       R('Windows: Mimikatz DC Sync',['a5'],'r'),R('Windows: Active Directory Replication from Non Machine Account',['a5'],'r'),
       R('Windows: DPAPI Domain Backup Key Extraction',['a5'],'r'),R('Windows: Potential AD User Enumeration From Non-Machine Account',['a5'],'r')]},
-    {id:'dump',req:'Sysmon (free Microsoft Sysinternals tool) on the servers for LSASS access; process data can come from Sysmon or Security 4688.',t:'Credential dumping on servers',d:'LSASS memory access and dumping tools: Mimikatz, Procdump, comsvcs, Secretsdump, LaZagne and others, plus security package tampering.',src:['pc','s2','s4','wpc','ws2','ws4'],on:1,rules:[
+    {id:'audit',t:'Log clearing and audit tampering',d:'An attacker covering their tracks: the Security log cleared, or audit policy changed or turned off, on any server.',src:['au','wau'],on:1,rules:[
+      R('Windows Security Log Cleared',['au','wau'],'o',{m:'1102'}),R('Windows Audit Policy Changed',['au','wau'],'o',{m:'4719'}),
+      R('Windows: Important Windows Event Auditing Disabled',['au','wau'],'o',{m:'new in 7.6.0, 4719'}),R('Windows: Windows Event Auditing Disabled',['au','wau'],'o',{m:'new in 7.6.0, 4719'})]},
+    {id:'dump',req:'Sysmon (free Microsoft Sysinternals tool) on the servers for LSASS access and dump files; process data can come from Sysmon or Security 4688.',t:'Credential dumping on servers',d:'LSASS memory access and dumping tools: Mimikatz, Procdump, comsvcs, Secretsdump, LaZagne and others, plus security package tampering.',src:['pc','s2','s4','s11','s7','wpc','ws2','ws4','ws11','ws7'],on:1,rules:[
       R('Windows: LSASS Access by Suspicious Process',LSASS,'n'),R('Windows: Suspicious LSASS Process Access',LSASS,'n'),
       R('Windows: Mimikatz Command',PROC,'n'),R('Windows: comsvcs.dll MiniDump LSASS',PROCN,'n'),R('Windows: Procdump LSASS Dump',PROCN,'n'),R('Windows: Sensitive Registry Hive Save',PROCN,'n'),
       R('Windows: Secretsdump Execution via Process or PowerShell',PROC,'n'),R('Windows: Nanodump LSASS Dumping',PROC,'n'),R('Windows: SafetyKatz Credential Dumping',PROC,'n'),
       R('Windows: Pypykatz Credential Dumping via Process or PowerShell',PROC,'n'),R('Windows: LaZagne Credential Dumping via Process or PowerShell',PROC,'n'),
-      R('Windows: SSP Registration',PROC,'n'),R('Windows: Authentication Package Modified',PROC,'n'),R('Windows: Token Impersonation Tool',PROC,'n')]},
+      R('Windows: SSP Registration',PROC,'n'),R('Windows: Authentication Package Modified',PROC,'n'),R('Windows: Token Impersonation Tool',PROC,'n'),
+      R('Sysmon 11 dump-file and hacktool artefact rules: LSASS dumps, NTDS.DIT, SAM, Mimikatz kirbi, QuarksPwDump, SafetyKatz, Dumpert, NPPSpy and others',['s11','ws11'],'g',{w:17,m:'existing rules, added to ITDR in 7.6.0'}),
+      R('Sysmon 7 image-load rules: comsvcs, dbghelp, Volume Shadow Copy DLLs, unsigned DLL in LSASS, CredUI',['s7','ws7'],'g',{w:8,m:'existing rules, added to ITDR in 7.6.0; needs the Sysmon network and image-load option'})]},
     {id:'adcs',t:'AD CS abuse',d:'Certificate templates and PKI objects made exploitable (ESC1-ESC7, ESC13, ESC14), CA permission and configuration changes, and certutil or Certipy abuse.',src:['a6','ca','iis'],on:1,needsAdcs:1,
       flag:'Applies only where AD CS is deployed. The sizing always assumes AD CS with Web Enrollment, because together they add only about 1 MB per day.',rules:[
       R('Windows: ESC1-Relevant Certificate Template Attribute Modified',['a6'],'n'),R('Windows: AD CS ESC2 Any Purpose EKU Added to Certificate Template',['a6'],'n'),
@@ -364,8 +394,10 @@ window.addEventListener("error",function(e){var d=document.createElement("div");
       R('Windows: AD CS Web Enrollment Certificate Request',['iis'],'n',{m:'only where the Web Enrollment role is installed'}),
       R('Windows: ESC6 EDITF-ATTRIBUTESUBJECTALTNAME2 Enabled with Certutil',PROC,'n'),R('Windows: AD CS ESC10 Certificate Mapping Configuration Changed via Command',PROC,'n'),
       R('Windows: AD CS ESC16 SID Security Extension Disabled via Command',PROC,'n'),R('Windows: Certipy Credential Abuse',PROC,'n')]},
-    {id:'lat',t:'Lateral movement and AD reconnaissance',d:'Remote service installs such as PsExec and credential-dumping services, and BloodHound or SharpHound collection.',src:['sv','pc','wsv','wpc'],on:0,rules:[
-      R('Windows: PsExec Service Creation',SVC,'n'),R('Windows: Credential Dumping Tools Service Execution - System',SVC,'r'),R('Windows: BloodHound or SharpHound Execution',PROC,'n')]},
+    {id:'lat',t:'Lateral movement and AD reconnaissance',d:'Remote service installs such as PsExec and credential-dumping services, logons with explicit credentials, RDP session hijacking, and BloodHound or SharpHound collection.',src:['sv','pc','ex','s11','s3','wsv','wpc','ws11','ws3'],on:0,rules:[
+      R('Windows: PsExec Service Creation',SVC,'n'),R('Windows: Credential Dumping Tools Service Execution - System',SVC,'r'),R('Windows: BloodHound or SharpHound Execution',PROC,'n'),
+      R('Windows: Suspicious Remote Logon with Explicit Credentials',['ex'],'o',{m:'4648'}),R('Windows: BloodHound Collection Files',['s11','ws11'],'r'),R('Windows: Hijack Legit RDP Session to Move Laterally',['s11','ws11'],'r'),
+      R('Sysmon 3 network rules: uncommon outbound Kerberos, certutil connections, RDP from non-standard tools',['s3','ws3'],'g',{w:3,m:'existing rules, not in ITDR; needs the Sysmon network and image-load option'})]},
     {id:'decoy',req:'FortiDeceptor or a similar deception platform.',t:'Use of decoy systems and credentials',d:'Logons and operations against decoy hosts and planted credentials. Any interaction means someone is scanning or using stolen credentials, whatever technique produced them.',src:['dc'],on:0,
       flag:'Alerts only, so log volume is small. Covers what native logs detect poorly, such as stolen or forged credentials used against a decoy.',rules:[
       R('FortiDeceptor: Successful RDP Login to Decoy',['dc'],'o'),R('FortiDeceptor: Successful SSH Login to Decoy',['dc'],'o'),
@@ -385,6 +417,9 @@ window.addEventListener("error",function(e){var d=document.createElement("div");
     wpc:WA.replace('each server','each workstation'),wsv:WA.replace('each server','each workstation'),
     ws2:WA.replace('each server','each workstation')+'; Sysmon Operational channel',ws4:WA.replace('each server','each workstation')+'; PowerShell Operational channel',
     ca:WA.replace('each server','each CA server')+'; Security log with CA auditing enabled',
+    a9:WA.replace('each server','each DC'),au:WA,wau:WA.replace('each server','each workstation'),ex:WA,
+    s11:WA+'; Sysmon Operational channel',s7:WA+'; Sysmon Operational channel',s3:WA+'; Sysmon Operational channel',
+    ws11:WA.replace('each server','each workstation')+'; Sysmon Operational channel',ws7:WA.replace('each server','each workstation')+'; Sysmon Operational channel',ws3:WA.replace('each server','each workstation')+'; Sysmon Operational channel',
     iis:'FortiSIEM Windows Agent file monitoring of the IIS W3C log files, HTTPS 443 to the Collector',
     fg:'Syslog from FortiGate, or forwarded by FortiAnalyzer (UDP or TCP 514)',
     vp:'Syslog from the VPN gateway or network device (UDP or TCP 514); Microsoft NPS through the Windows Agent',
@@ -400,8 +435,29 @@ window.addEventListener("error",function(e){var d=document.createElement("div");
     if(t.indexOf('Management Activity API')>=0)return 'O365 Management API pull (HTTPS 443)';
     if(t.indexOf('Syslog')===0)return 'Syslog (UDP/TCP 514)';
     return t}
-  var SRCNAMES={ea:'Entra audit',ei:'Entra sign-ins',eh:'Azure Event Hub',o3:'O365 API',en:'Entra non-interactive',a4:'DC accounts',a6:'DC 5136',a2:'DC Kerberos',a5:'DC 4662',a1:'DC logons',a8:'DC 4776',ms:'Server logons',ca:'CA audit',iis:'IIS',pc:'process creation',s2:'Sysmon 10',sv:'System 7045',s4:'PowerShell 4104',wpc:'process creation (WS)',ws2:'Sysmon 10 (WS)',wsv:'System 7045 (WS)',ws4:'PowerShell 4104 (WS)',fg:'FortiGate (SOCaaS, not counted)',vp:'VPN and admin auth (other vendors)',fct:'FortiClient',fac:'FortiAuthenticator',dc:'FortiDeceptor'};
+  var SRCNAMES={a9:'DC 4742/4765/5137',au:'1102 and 4719',wau:'1102 and 4719 (WS)',ex:'4648',s11:'Sysmon 11',ws11:'Sysmon 11 (WS)',s7:'Sysmon 7',ws7:'Sysmon 7 (WS)',s3:'Sysmon 3',ws3:'Sysmon 3 (WS)',ea:'Entra audit',ei:'Entra sign-ins',eh:'Azure Event Hub',o3:'O365 API',en:'Entra non-interactive',a4:'DC accounts',a6:'DC 5136',a2:'DC Kerberos',a5:'DC 4662',a1:'DC logons',a8:'DC 4776',ms:'Server logons',ca:'CA audit',iis:'IIS',pc:'process creation',s2:'Sysmon 10',sv:'System 7045',s4:'PowerShell 4104',wpc:'process creation (WS)',ws2:'Sysmon 10 (WS)',wsv:'System 7045 (WS)',ws4:'PowerShell 4104 (WS)',fg:'FortiGate (SOCaaS, not counted)',vp:'VPN and admin auth (other vendors)',fct:'FortiClient',fac:'FortiAuthenticator',dc:'FortiDeceptor'};
 
+  var CHANGES=[
+    ['1.8','2026-10-21',['New use case: Log clearing and audit tampering (1102, 4719; 4 rules), on by default.',
+      'Identity infrastructure tampering: added DCShadow (4742), SID history (4765, 4766) and GPO created (5137) from a new DC source.',
+      'Credential dumping: Sysmon 11 file creation (17 rules) collected by default; Sysmon 7 image load (8 rules) behind a new option.',
+      'Lateral movement: added logons with explicit credentials (4648), BloodHound collection files, RDP session hijacking and 3 Sysmon 3 network rules.',
+      'New option: Sysmon network and image-load events (3, 7), off by default.',
+      'Version number and changelog added.']],
+    ['1.7','2026-10-13',['Collection method and protocol shown for every log source: in the sources table, the proposal summary and How this is built.']],
+    ['1.6','2026-10-13',['Proposal summary lists the collected log sources with events and volume per day.']],
+    ['1.5','2026-10-13',['Compact layout: one row per use case, grouped by theme with subtotals, with short requirement badges.','Log sources, summary and How this is built collapsed by default.','Unticked use cases whose sources are already collected show "no extra" instead of 0.00 MB.']],
+    ['1.4','2026-10-12',['VPN and admin authentication made vendor-neutral.','SOCaaS option: FortiGate logs included but not counted.','FortiClient and FortiAuthenticator options, counted in volume.','Office 365 added as an input to impossible travel.']],
+    ['1.3','2026-10-12',['Removed the Defender XDR use case.']],
+    ['1.2','2026-10-12',['Removed the explanatory notes under brute force, suspicious logins and password spraying.']],
+    ['1.1','2026-10-12',['Security 4688 is the default process-creation source.']],
+    ['1.0','2026-10-12',['First version on GitHub: use-case sizing by number of users with a fair-share split, AD CS and Web Enrollment assumed, stored size 10% of raw.']]
+  ];
+  var VERSION=CHANGES[0][0], VDATE=CHANGES[0][1];
+  function fmtDate(d){var m=['January','February','March','April','May','June','July','August','September','October','November','December'],p=d.split('-');return (+p[2])+' '+m[+p[1]-1]+' '+p[0]}
+  document.getElementById('ver').innerHTML='Version '+VERSION+' &middot; '+fmtDate(VDATE)+' &middot; <a href="#changelog" id="ver-link">Changelog</a>';
+  document.getElementById('chlog').innerHTML=CHANGES.map(function(c){return '<li><b>'+c[0]+'</b> &middot; '+fmtDate(c[1])+'<ul>'+c[2].map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul></li>'}).join('');
+  document.getElementById('ver-link').addEventListener('click',function(){document.getElementById('changelog').open=true});
   var G={};
   function sc(){return +document.querySelector('input[name=sc]:checked').value}
   function buildAdv(){
@@ -413,7 +469,7 @@ window.addEventListener("error",function(e){var d=document.createElement("div");
   function readG(){
     ADV.forEach(function(f){G[f[0]]=num($('#g-'+f[0]))});
     G.users=num($('#users')); G.env=$('#env').value;
-    G.pc=document.querySelector('input[name=pc]:checked').value; G.ws=$('#ws').checked; G.ps=$('#ps').checked; G.en=$('#en').checked; G.soc=$('#soc').checked; G.vpn=$('#vpn').checked; G.fct=$('#fct').checked; G.fac=$('#fac').checked; G.dcmult=$('#dcmult').checked; G.sc=sc();
+    G.pc=document.querySelector('input[name=pc]:checked').value; G.ws=$('#ws').checked; G.ps=$('#ps').checked; G.sx=$('#sx').checked; G.en=$('#en').checked; G.soc=$('#soc').checked; G.vpn=$('#vpn').checked; G.fct=$('#fct').checked; G.fac=$('#fac').checked; G.dcmult=$('#dcmult').checked; G.sc=sc();
     G.hasDir=G.env!=='cloud'; G.hasEntra=G.env!=='onprem';
     G.hasCA=G.hasDir&&G.cas>0; G.hasWeb=G.hasCA;
     var derivedSrv=G.users*G.cpu*G.srvShare/100;
@@ -435,6 +491,8 @@ window.addEventListener("error",function(e){var d=document.createElement("div");
     if(s.opt==='fac'&&!G.fac)return false;
     if(s.opt==='ws'&&!G.ws)return false;
     if(s.opt==='wsps'&&!(G.ws&&G.ps))return false;
+    if(s.opt==='sx'&&!G.sx)return false;
+    if(s.opt==='wsx'&&!(G.ws&&G.sx))return false;
         return true;
   }
   function events(id){
@@ -461,7 +519,7 @@ window.addEventListener("error",function(e){var d=document.createElement("div");
   }
   function selIds(){var o={};UC.forEach(function(u){o[u.id]=$('#u-'+u.id).checked});return o}
 
-  var GROUPS=[['cloud','Cloud identity',['priv','tamper','mfa']],['cred','Credential attacks',['travel','brute','spray']],['ad','Active Directory attacks',['kerb','dcsync','adcs']],['host','Host attacks',['dump','lat']],['add','Add-ons',['decoy']]];
+  var GROUPS=[['cloud','Cloud identity',['priv','tamper','mfa']],['cred','Credential attacks',['travel','brute','spray']],['ad','Active Directory attacks',['kerb','dcsync','adcs','audit']],['host','Host attacks',['dump','lat']],['add','Add-ons',['decoy']]];
   var BADGE={travel:'Optional VPN logs',brute:'Optional VPN logs',dump:'Requires Sysmon',adcs:'AD CS only',decoy:'Requires FortiDeceptor'};
   var CHEV='<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   (function(){var seen={};GROUPS.forEach(function(g){g[2].forEach(function(id){seen[id]=1})});var rest=UC.filter(function(u){return !seen[u.id]}).map(function(u){return u.id});if(rest.length)GROUPS.push(['other','Other',rest])})();
@@ -536,7 +594,7 @@ window.addEventListener("error",function(e){var d=document.createElement("div");
         if(u.needsAdcs&&!G.hasCA)isCov=false;
         tot+=w; if(isCov)cov+=w;
         if(r.tag==='n'&&isCov&&!seen57[r.n]){seen57[r.n]=1;covered57++}
-        var tag=r.tag==='n'?'new ITDR rule in 7.6.0':r.tag==='r'?'existing rule, added to ITDR in 7.6.0':'existing rule, not in ITDR';
+        var tag=r.tag==='n'?'new ITDR rule in 7.6.0':r.tag==='r'?'existing rule, added to ITDR in 7.6.0':r.tag==='g'?'rule group':'existing rule, not in ITDR';
         var nsrc=r.src.filter(function(s){return !SRC[s].opt||s==='s4'||s==='vp'||s==='fg'});if(!nsrc.length)nsrc=r.src;var need=isCov?'':'<br><span class="need">needs '+srcLabel(nsrc)+'</span>';
         html+='<li class="'+(isCov?'':'no')+'">'+r.n+(r.w?' ('+r.w+' rules)':'')+'<br><span class="m">'+tag+(r.dis?', disabled by default':'')+(r.m?', '+r.m:'')+'</span>'+need+'</li>';
       });
@@ -567,7 +625,7 @@ window.addEventListener("error",function(e){var d=document.createElement("div");
 
     // summary
     var envTxt={hybrid:'hybrid (Entra ID and Active Directory)',cloud:'Entra ID only',onprem:'Active Directory only'}[G.env];
-    var lines=['Identity log sizing for FortiSIEM 7.6.0 ('+SC[G.sc].name+' scenario)','',
+    var lines=['Identity log sizing for FortiSIEM 7.6.0 ('+SC[G.sc].name+' scenario, tool version '+VERSION+')','',
       'Users: '+n0(G.users)+'. Environment: '+envTxt+'.'+(G.hasCA?' AD CS and Web Enrollment are assumed in the sizing; their 15 rules apply only where they are deployed.':''),
       'Servers: '+n0(G.servers)+(G.ws?'. Workstations: '+n0(G.wsCount):'')+'. Process data from '+(G.pc==='sysmon'?'Sysmon':'Security 4688')+'.','',
       'Estimated volume: '+gbf(gb)+' GB/day raw ('+(G.users>0?(T.mb/G.users).toFixed(2):'0')+' MB per user per day), '+n0(T.ev)+' events/day, peak about '+(peak<10?peak.toFixed(1):n0(peak))+' EPS.',
@@ -587,7 +645,7 @@ window.addEventListener("error",function(e){var d=document.createElement("div");
     $('#users').value=200; $('#env').value='hybrid';
     document.querySelector('input[name=sc][value="1"]').checked=true;
     document.querySelector('input[name=pc][value="4688"]').checked=true;
-    $('#ws').checked=false; $('#ps').checked=false; $('#en').checked=false; $('#soc').checked=false; $('#vpn').checked=false; $('#fct').checked=false; $('#fac').checked=false; $('#dcmult').checked=false;
+    $('#ws').checked=false; $('#ps').checked=false; $('#sx').checked=false; $('#en').checked=false; $('#soc').checked=false; $('#vpn').checked=false; $('#fct').checked=false; $('#fac').checked=false; $('#dcmult').checked=false;
     buildAdv(); UC.forEach(function(u){$('#u-'+u.id).checked=!!u.on}); update();
   }
 

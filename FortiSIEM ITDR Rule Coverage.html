@@ -404,6 +404,10 @@ window.addEventListener("error",function(e){var d=document.createElement("div");
 
   var G={}, ACT={}, INC={T1:true,T2:true,T3:true,OPT:true,WS:false,EXT:true,TP:true};
   function $(s){return document.querySelector(s)}
+  // Escape any value before it is placed in HTML built as a string (text or attribute).
+  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]})}
+  // Only allow a plain CSS custom-property name inside var(...).
+  function cssVar(v){return /^--[A-Za-z0-9_-]+$/.test(String(v))?String(v):'--opt'}
   function num(el){var v=parseFloat(el.value);return (isFinite(v)&&v>=0)?v:0}
   function n0(x){return Math.round(x).toLocaleString('en-US')}
   function n1(x){return x.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})}
@@ -416,8 +420,8 @@ window.addEventListener("error",function(e){var d=document.createElement("div");
 
   function fieldHTML(k,label,val){
     var sc=SCOPE[k];
-    return '<div class="field"'+(sc?' data-scope="'+sc+'"':'')+'><label for="g-'+k+'">'+label+'</label>'+
-      '<input class="in" id="g-'+k+'" type="number"'+PM+' min="0" step="any" inputmode="decimal" value="'+val+'"></div>';
+    return '<div class="field"'+(sc?' data-scope="'+esc(sc)+'"':'')+'><label for="g-'+esc(k)+'">'+esc(label)+'</label>'+
+      '<input class="in" id="g-'+esc(k)+'" type="number"'+PM+' min="0" step="any" inputmode="decimal" value="'+esc(val)+'"></div>';
   }
   function build(){
     var s=SC.high;
@@ -425,35 +429,37 @@ window.addEventListener("error",function(e){var d=document.createElement("div");
     $('#adv-fields').innerHTML=ADV.map(function(f){var v=(f[0] in KEEP)?KEEP[f[0]]:s[f[0]];return fieldHTML(f[0],f[1],v)}).join('');
 
     $('#tiers').innerHTML=CARDS.map(function(c){
-      return '<div class="tcard" id="tc-'+c.k+'" style="--c:var('+c.c+')">'+
-        '<div class="th"><div class="tn">'+c.tier+': '+c.title+'<small>'+c.rules+'</small></div>'+
-        '<label class="tcheck"><input type="checkbox" id="inc-'+c.k+'"'+PM+(INC[c.k]?' checked':'')+'><span>Include</span></label></div>'+
-        '<div class="tnums"><div><b id="tv-'+c.k+'">0</b><span id="tu-'+c.k+'"></span></div><div><b id="te-'+c.k+'">0</b><span>events/day</span></div></div>'+
-        '<div class="tbar"><i id="tb-'+c.k+'"></i></div>'+
-        '<p class="tp">'+c.why+'</p><p class="tsrc"><b>Needs:</b> '+c.src+'</p></div>';
+      var k=esc(c.k);
+      return '<div class="tcard" id="tc-'+k+'" style="--c:var('+cssVar(c.c)+')">'+
+        '<div class="th"><div class="tn">'+esc(c.tier)+': '+esc(c.title)+'<small>'+esc(c.rules)+'</small></div>'+
+        '<label class="tcheck"><input type="checkbox" id="inc-'+k+'"'+PM+(INC[c.k]?' checked':'')+'><span>Include</span></label></div>'+
+        '<div class="tnums"><div><b id="tv-'+k+'">0</b><span id="tu-'+k+'"></span></div><div><b id="te-'+k+'">0</b><span>events/day</span></div></div>'+
+        '<div class="tbar"><i id="tb-'+k+'"></i></div>'+
+        '<p class="tp">'+esc(c.why)+'</p><p class="tsrc"><b>Needs:</b> '+esc(c.src)+'</p></div>';
     }).join('');
 
     $('#tp-list').innerHTML=ROWS.filter(function(r){return r.tp}).map(function(r){
-      return '<label class="chk" style="margin:0 0 4px"><input type="checkbox" id="tp-'+r.id+'"'+PM+'><span>'+r.name+'</span></label>';
+      return '<label class="chk" style="margin:0 0 4px"><input type="checkbox" id="tp-'+esc(r.id)+'"'+PM+'><span>'+esc(r.name)+'</span></label>';
     }).join('');
     $('#rows').innerHTML=ROWS.map(function(r){
-      var rate=r.rate===null?'<span id="r-'+r.id+'"></span>':'<input class="in" id="r-'+r.id+'" type="number"'+PM+' min="0" step="any" inputmode="decimal" value="'+r.rate[2]+'" aria-label="Rate for '+r.name+'">';
-      return '<tr id="tr-'+r.id+'" style="--c:var('+cardColor(r.card)+')">'+
-        '<td class="cc"><input type="checkbox" id="c-'+r.id+'"'+PM+(r.off||r.tp?'':' checked')+(r.tp?' disabled title="Switch on in the side panel"':'')+' aria-label="Include '+r.name+'"></td>'+
-        '<td><div class="nm">'+r.name+'</div><div class="evn">'+r.ev+'</div></td>'+
-        '<td><span class="tag">'+TAGS[r.card]+'</span></td>'+
-        '<td class="feeds">'+r.feeds+(r.re?'<br><i>Also read by '+r.re+' re-tagged ITDR rule'+(r.re>1?'s':'')+'</i>':'')+'</td>'+
-        '<td class="num ed">'+rate+'</td><td class="ed" id="per-'+r.id+'" style="font-size:12.5px;color:var(--muted);white-space:nowrap"></td>'+
-        '<td class="num ed"><input class="in" id="k-'+r.id+'" type="number"'+PM+' min="0" step="any" inputmode="decimal" value="'+r.kb+'" aria-label="Event size in KB for '+r.name+'"></td>'+
-        '<td class="num" id="ev-'+r.id+'"></td><td class="num" id="mb-'+r.id+'"></td>'+
-        (r.free?'<td><span class="pc" style="text-align:left">Not counted: licensed separately</span></td></tr>':'<td><span class="sbar"><i id="sb-'+r.id+'"></i></span><span class="pc" id="pc-'+r.id+'"></span></td></tr>');
+      var id=esc(r.id), nm=esc(r.name);
+      var rate=r.rate===null?'<span id="r-'+id+'"></span>':'<input class="in" id="r-'+id+'" type="number"'+PM+' min="0" step="any" inputmode="decimal" value="'+esc(r.rate[2])+'" aria-label="Rate for '+nm+'">';
+      return '<tr id="tr-'+id+'" style="--c:var('+cardColor(r.card)+')">'+
+        '<td class="cc"><input type="checkbox" id="c-'+id+'"'+PM+(r.off||r.tp?'':' checked')+(r.tp?' disabled title="Switch on in the side panel"':'')+' aria-label="Include '+nm+'"></td>'+
+        '<td><div class="nm">'+nm+'</div><div class="evn">'+esc(r.ev)+'</div></td>'+
+        '<td><span class="tag">'+esc(TAGS[r.card])+'</span></td>'+
+        '<td class="feeds">'+esc(r.feeds)+(r.re?'<br><i>Also read by '+esc(r.re)+' re-tagged ITDR rule'+(r.re>1?'s':'')+'</i>':'')+'</td>'+
+        '<td class="num ed">'+rate+'</td><td class="ed" id="per-'+id+'" style="font-size:12.5px;color:var(--muted);white-space:nowrap"></td>'+
+        '<td class="num ed"><input class="in" id="k-'+id+'" type="number"'+PM+' min="0" step="any" inputmode="decimal" value="'+esc(r.kb)+'" aria-label="Event size in KB for '+nm+'"></td>'+
+        '<td class="num" id="ev-'+id+'"></td><td class="num" id="mb-'+id+'"></td>'+
+        (r.free?'<td><span class="pc" style="text-align:left">Not counted: licensed separately</span></td></tr>':'<td><span class="sbar"><i id="sb-'+id+'"></i></span><span class="pc" id="pc-'+id+'"></span></td></tr>');
     }).join('');
 
-    $('#find').innerHTML=FIND.map(function(t){return '<li>'+t+'</li>'}).join('');
-    $('#verify').innerHTML=VERIFY.map(function(t){return '<li>'+t+'</li>'}).join('');
+    $('#find').innerHTML=FIND.map(function(t){return '<li>'+esc(t)+'</li>'}).join('');
+    $('#verify').innerHTML=VERIFY.map(function(t){return '<li>'+esc(t)+'</li>'}).join('');
     Array.prototype.forEach.call(document.querySelectorAll('input.in'),function(i){i.readOnly=true});
   }
-  function cardColor(k){for(var i=0;i<CARDS.length;i++)if(CARDS[i].k===k)return CARDS[i].c;return '--opt'}
+  function cardColor(k){for(var i=0;i<CARDS.length;i++)if(CARDS[i].k===k)return cssVar(CARDS[i].c);return '--opt'}
 
   function applyScenario(){
     var s=SC[scKey()], i=scIdx();
@@ -554,7 +560,7 @@ window.addEventListener("error",function(e){var d=document.createElement("div");
     var top=calc.filter(function(c){return c.on&&c.mb>0&&!c.r.free}).sort(function(a,b){return b.mb-a.mb}).slice(0,8);
     var mx=top.length?top[0].mb:1;
     $('#top').innerHTML=top.length?top.map(function(c){
-      return '<div class="trow" style="--c:var('+cardColor(c.r.card)+')"><div>'+c.r.name+'</div><div class="tb"><i style="width:'+(c.mb/mx*100)+'%"></i></div><div class="tv">'+vol(c.mb)+'</div></div>';
+      return '<div class="trow" style="--c:var('+cardColor(c.r.card)+')"><div>'+esc(c.r.name)+'</div><div class="tb"><i style="width:'+(Number(c.mb/mx*100)||0)+'%"></i></div><div class="tv">'+esc(vol(c.mb))+'</div></div>';
     }).join(''):'<div class="note">Nothing selected.</div>';
   }
 
